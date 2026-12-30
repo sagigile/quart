@@ -158,3 +158,25 @@ def test_run_command_no_debug_option(dev_app: Mock) -> None:
         keyfile=None,
         use_reloader=False,
     )
+
+
+def test_help_loads_app_from_envvar(app: Mock, monkeypatch: MonkeyPatch) -> None:
+    @app.cli.command("custom")
+    def custom() -> None:
+        pass
+
+    module = Mock()
+    module.app = app
+
+    def import_module(name: str) -> Mock:
+        if name != "module":
+            raise ImportError(f"No module named {name!r}")
+
+        return module
+
+    monkeypatch.setattr(quart.cli, "import_module", import_module)
+    runner = CliRunner()
+    result = runner.invoke(cli, ["--help"], env={"QUART_APP": "module:app"})
+    assert result.exit_code == 0
+    assert "Error" not in result.output
+    assert "custom" in result.output
